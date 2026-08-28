@@ -2,7 +2,8 @@
 
 Kaynak: `https://www.arbeitnow.com/api/job-board-api`
 Doğrulama dosyası: `data/raw/arbeitnow_2026-08-17.json`
-Doğrulama betiği: `seeking_the_json.py`
+Doğrulama betiği: `src/seeking_the_json.py` (repo kökünden çalıştır, glob CWD'ye göre)
+Örnek payload: `samples/arbeitnow_sample.json` (2 kayıt: biri normal, biri `job_types` anomalisi)
 Tarih: 2026-08-27
 
 ## Zarf (üst seviye)
@@ -16,7 +17,7 @@ Cevap **sözlük**, liste değil. 3 anahtar:
 | `meta`  | dict | `current_page`, `current_page_url`, `from`, `path`, `per_page`, `to`, `terms`, `info` |
 
 Notlar:
-- `meta` değerlerinin **hepsi string** (`per_page = "175"`, `current_page = "1"`).
+- `meta` değerleri karışık tipte: `current_page`, `from`, `per_page`, `to` **int**; `current_page_url`, `path`, `terms`, `info` **str**.
 - Sayfa başına kayıt **175**, 100 değil. Bu değer API tarafından belirleniyor, sabit varsayılmamalı.
 - `links.last` = `null` → toplam sayfa sayısı bilinmiyor. Sayfalama `links.next` null olana ya da `data` boşalana kadar sürmeli.
 - `meta.info`: ilanlar saatte bir güncelleniyor, `created_at` azalan sırada.
@@ -41,7 +42,10 @@ Sayısal `id` alanı **yok**.
 ## Tasarım kararları
 
 **`source_id` = `slug`.** Tek benzersiz ve kısa alan. `url` de benzersiz ama 188 karaktere
-kadar çıkıyor ve domain değişimine açık. `slug` sonundaki sayı (`...-cologne-231091`)
+kadar çıkıyor ve domain değişimine açık — **aynı cevapta iki domain birden görüldü**:
+`arbeitnow.com/jobs/...` ve `arbeitnow.co.uk/jobs/...` (bkz. `samples/arbeitnow_sample.json`).
+`url` kimlik olarak kullanılsaydı domain değişen ilan ikinci kez eklenirdi.
+`slug` sonundaki sayı (`...-cologne-231091`)
 Arbeitnow'un dahili id'si gibi görünüyor ama bu doğrulanmadı — ayrıştırmayıp slug'ı
 olduğu gibi kullan.
 
