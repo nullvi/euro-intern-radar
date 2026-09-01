@@ -71,3 +71,48 @@ Why the pipeline looks the way it does. Newest entries at the bottom.
 **Decision:** Guard `tags` and `job_types` with `jsonb_typeof(...) = 'array'` and fall back to null.
 
 **Trade-off:** The casts on `remote` and `created_at` are left unguarded, so a type change there would still break the view. Guarding fields where no anomaly has been observed adds noise for a hypothetical problem. A real quality gate, rejecting bad rows into a side table instead of nulling them, is in the v2 backlog.
+
+## 008 - Seniority is filtered in the pipeline, subject area is not
+
+*2026-09-01*
+
+**Context:** The goal is entry-level roles in a specific field, but `jobs` also feeds charts and a search UI. Of 175 raw records, 33 titles match the seniority pattern and only 11 of those are technical at all.
+
+**Decision:** `jobs` filters on seniority only, using a case-insensitive regex over `title`. Subject area (data, software, marketing) is filtered at read time in the Streamlit app.
+
+**Trade-off:** `jobs` holds rows that are irrelevant to my own search. Filtering on write is irreversible without reloading the table, and 11 rows is not enough to plot anything. A read-time filter also keeps the pipeline general instead of turning it into a personal alert script.
+
+## 009 - Title is the seniority signal, job_types is not
+
+*2026-09-01*
+
+**Context:** `job_types` looks like the obvious field for this, but it is null or an empty array in 103 of 175 records, and the values that do exist are inconsistently cased at source: `Full time`, `Full Time`, `Full-time`, `Working student`, `Working Student`.
+
+**Decision:** Match on `title` with `~*`, then subtract false positives with `!~* '(senior|principal|head of)'`.
+
+**Trade-off:** Substring matching is blunt. `intern` matches `Senior Manager - Internal Audit`, which is why the exclusion exists: 34 matches become 33. The exclusion list is deliberately short. Adding `manager` to it removes 5 more rows, all of them legitimate juniors such as `(Junior) Finance Manager` and `Junior Artist Manager`. Every term added to the exclusion costs real records, so precision here is bought with recall.
+
+## 010 - Geography is a read-time filter too
+
+*2026-09-01*
+
+**Context:** The project is scoped to Europe, but Arbeitnow returns jobs outside it. `Junior Data Engineer` appears for New York, Philadelphia and Sao Paulo.
+
+**Decision:** Load everything into `jobs` and filter by country in the Streamlit app, defaulting to Europe.
+
+**Trade-off:** The table's contents are wider than the project name suggests, which needs explaining. Same reasoning as 008: a write-time filter cannot be undone, and country is a user preference rather than part of the dataset's definition.
+
+## 011 - content_hash normalisation is deliberately shallow
+
+*2026-09-01*
+
+**Context:** `unique (source, source_id)` does not catch everything. The same job is posted twice under different slugs, so it passes the raw-layer constraint. `Graduate Civil Engineer` is in the data twice.
+
+**Decision:** A stored generated column, `md5` over `lower(trim(title)) || '|' || lower(trim(company)) || '|' || lower(coalesce(trim(location), ''))`, with `unique (content_hash)` and `on conflict do nothing`. Computed by the database so the rule cannot be skipped by a caller. 33 filtered rows become 32.
+
+**Trade-off:** Lowercasing and trimming only catch formatting noise, not different spellings. These two rows survive as separate jobs and are almost certainly the same posting:
+
+    Graduate Sales Executive at United Media | United Media | London, England, United Kingdom
+    Graduate Sales Executive at United Media | Unitedmedia  | London
+
+Widening the key would also merge rows that should stay apart: the same title at the same company in Berlin and in Muelheim are two real vacancies. Company-name normalisation and fuzzy matching are in the v2 backlog, where a second source makes cross-source dedup a real problem rather than a hypothetical one. Also worth noting: if `title` or `company` were ever null the hash would be null, and nulls do not collide under a unique constraint, so dedup would silently stop. Both are populated in all 175 current records.
