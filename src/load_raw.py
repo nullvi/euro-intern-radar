@@ -24,7 +24,7 @@ rows = [("arbeitnow", job["slug"], Json(job)) for job in jobs]
 sql = """
     insert into raw_jobs (source, source_id, payload)
     values (%s, %s, %s)
-    on conflict (source, source_id) do nothing
+    on conflict (source, source_id) do update set last_seen_at = now()
 """
 
 with psycopg2.connect(url) as conn:
@@ -35,5 +35,12 @@ with psycopg2.connect(url) as conn:
         
         cur.execute("select count(*) from raw_jobs")
         after = cur.fetchone()[0]
-        print(f"Json: {latest.name}\nBefore: {before}\nAfter: {after}")
-        conn.close()
+        seen = len(rows)
+        inserted = after - before
+        updated = seen - inserted
+
+        print(f"Json: {latest.name}")
+        print(f"Seen in source: {seen}")
+        print(f"Inserted: {inserted}")
+        print(f"Updated: {updated}")
+conn.close()

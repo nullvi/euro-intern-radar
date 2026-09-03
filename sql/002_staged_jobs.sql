@@ -15,5 +15,6 @@ select
     end as tags,
     case when jsonb_typeof(payload->'job_types') = 'array'
         then array(select jsonb_array_elements_text(payload->'job_types'))
-    end as job_types
+    end as job_types,
+    last_seen_at
 from raw_jobs;
