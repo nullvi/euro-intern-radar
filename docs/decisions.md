@@ -116,3 +116,50 @@ Why the pipeline looks the way it does. Newest entries at the bottom.
     Graduate Sales Executive at United Media | Unitedmedia  | London
 
 Widening the key would also merge rows that should stay apart: the same title at the same company in Berlin and in Muelheim are two real vacancies. Company-name normalisation and fuzzy matching are in the v2 backlog, where a second source makes cross-source dedup a real problem rather than a hypothetical one. Also worth noting: if `title` or `company` were ever null the hash would be null, and nulls do not collide under a unique constraint, so dedup would silently stop. Both are populated in all 175 current records.
+## 012 - Listing lifecycle is a soft delete
+
+*2026-09-02*
+
+**Context:** A listing that has disappeared from the source must be distinguishable from one that is still on offer. Deleting the row is not an option: a single Arbeitnow call covers roughly an 18-hour window, so history cannot be re-fetched once it is gone.
+
+**Decision:** `jobs` gains `first_seen_at`, `last_seen_at` and `is_active`, all `not null`. `refresh_jobs.sql` upserts with `on conflict (content_hash) do update set last_seen_at, is_active = true`, and deliberately leaves `first_seen_at` out of the `set` list so it is written once and never overwritten. A second statement in the same file sets `is_active = false` for rows not seen in the latest load. Nothing is deleted in either layer; `load_raw.py` moved from `do nothing` to `do update set last_seen_at = now()` so the raw layer records the last sighting without touching the stored payload.
+
+Both timestamps propagate from `raw_jobs` (`fetched_at` into `first_seen_at`, `last_seen_at` into `last_seen_at`) rather than being `now()` at transform time. The question the column answers is when the source showed the listing, which is decided at load time; using `now()` would overstate it by however long passes before the transform runs.
+
+**Trade-off:** Every query that wants current listings has to say so, and forgetting `where is_active` silently returns stale rows, so the Streamlit default has to be explicit. The table only ever grows. In exchange, `last_seen_at - first_seen_at` answers how long a vacancy stayed open, which no amount of later work can reconstruct from deleted rows.
+
+Verified by simulating a dropped listing inside a rolled-back transaction: the flag flipped to `false`, the row survived, `first_seen_at` held at 2026-08-30, and re-appearance in the source set it back to `true`.
+
+## 013 - is_active means "no longer in the source feed", not "closed"
+
+*2026-09-02*
+
+**Context:** One API call returns roughly 18 hours of postings (see `schema_notes.md`). A listing leaving that window says nothing about whether the vacancy was filled, and with a daily cron most rows will leave it within a day or two.
+
+**Decision:** Keep the mechanism as it is and narrow the claim instead. `is_active = false` is documented, here and in the README, as "not present in the most recent fetch" rather than "closed".
+
+**Trade-off:** The column name invites the stronger reading, so the documentation is doing real work. The alternative was a tolerance window - deactivate only after N days without a sighting - which produces a more useful list in the app but introduces an arbitrary constant that the data does not justify. Deferred to v2.
+
+## 014 - Deactivation compares against raw_jobs, not jobs
+
+*2026-09-02*
+
+**Context:** The deactivation statement needs to know when the last load happened, in order to mark everything older than it.
+
+**Decision:** `where last_seen_at < (select max(last_seen_at) from raw_jobs)`.
+
+**Trade-off:** It reaches past `staged_jobs` into the raw table, which the transform otherwise does not touch. The reason is a failure mode of the obvious alternative: if a load returns rows of which none pass the seniority filter, no `jobs` row is refreshed, `max(last_seen_at)` over `jobs` stays a run behind, and the previous run's listings are wrongly left active for another day. `raw_jobs` answers "when did I last fetch" independently of any filter, which is the question actually being asked.
+
+## 015 - The dedup key is repeated in the transform, deliberately
+
+*2026-09-02*
+
+**Context:** Changing `on conflict do nothing` to `do update` turned a silent skip into an error:
+
+    ON CONFLICT DO UPDATE command cannot affect row a second time
+
+Two source rows, `graduate-civil-engineer-296837` and `graduate-civil-engineer-140109`, share one `content_hash`, and a single statement cannot update the same target row twice. `do nothing` had been hiding this; `do update` surfaced it.
+
+**Decision:** Deduplicate in the `select` with `distinct on` over the same three normalised expressions that build `content_hash` in 003, with `order by` on those expressions plus `fetched_at` so the earliest sighting deterministically wins.
+
+**Trade-off:** The normalisation now exists in two files and can drift apart. Accepted because drift fails loudly - the same `CardinalityViolation` returns and the pipeline stops - rather than silently writing wrong data. The alternative was to keep `do nothing` and move the lifecycle update into a separate statement keyed on `(source, source_id)`; that avoids the repetition but gives `jobs` two competing notions of identity, and would leave a row stale if the source dropped the one slug that reached `jobs` while keeping its twin.
