@@ -10,3 +10,4 @@ data/
 *.parquet
 .idea/
 .vscode/
+.streamlit/secrets.toml
