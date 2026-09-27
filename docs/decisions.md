@@ -163,3 +163,13 @@ Two source rows, `graduate-civil-engineer-296837` and `graduate-civil-engineer-1
 **Decision:** Deduplicate in the `select` with `distinct on` over the same three normalised expressions that build `content_hash` in 003, with `order by` on those expressions plus `fetched_at` so the earliest sighting deterministically wins.
 
 **Trade-off:** The normalisation now exists in two files and can drift apart. Accepted because drift fails loudly - the same `CardinalityViolation` returns and the pipeline stops - rather than silently writing wrong data. The alternative was to keep `do nothing` and move the lifecycle update into a separate statement keyed on `(source, source_id)`; that avoids the repetition but gives `jobs` two competing notions of identity, and would leave a row stale if the source dropped the one slug that reached `jobs` while keeping its twin.
+
+## 016 - Configuration is read from the environment only
+
+*2026-09-27*
+
+**Context:** The Streamlit app read the connection string with `os.getenv("DATABASE_URL") or st.secrets["DATABASE_URL"]`. Without a `.env`, the right-hand side ran, and with no `secrets.toml` Streamlit raises `FileNotFoundError` on access. The app crashed with a traceback before reaching its own "DATABASE_URL not found" check, so that check was unreachable in the one case it existed for.
+
+**Decision:** Drop the `st.secrets` fallback and use `os.getenv` alone. Streamlit Community Cloud exposes root-level secrets as environment variables, so the same line works on the laptop (`.env` via `load_dotenv`), on Streamlit Cloud (app secrets) and on GitHub Actions (repository secrets passed through `env:`). The loader scripts already worked this way.
+
+**Trade-off:** The app now depends on a Streamlit behaviour that is documented but not visible in the code: a secret nested under a TOML section would not become an environment variable, and the app would report it as missing. In exchange there is one read path for configuration across all three environments, and a missing value fails with a clear message instead of a stack trace.
