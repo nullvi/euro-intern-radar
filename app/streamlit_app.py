@@ -8,10 +8,10 @@ st.set_page_config(page_title="Dashboard - EuroInternRadar", layout="wide")
 
 load_dotenv()
 
-url = os.getenv("DATABASE_URL") or st.secrets["DATABASE_URL"]
+url = os.getenv("DATABASE_URL")
 
 if not url:
-    st.error("DATABASE_URL not found, check the .env file. ")
+    st.error("DATABASE_URL not found, check the .env file and Streamlit secrets. ")
     st.stop()
 
 @st.cache_data(ttl=600)
