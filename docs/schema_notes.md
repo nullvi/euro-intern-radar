@@ -6,6 +6,10 @@ Doğrulama betiği: `src/seeking_the_json.py` (repo kökünden çalıştır, glo
 Örnek payload: `samples/arbeitnow_sample.json` (2 kayıt: biri normal, biri `job_types` anomalisi)
 Tarih: 2026-08-27
 
+> **27 Eylül güncellemesi:** aynı endpoint'ten ikinci çekim (`arbeitnow_2026-09-27.json`) iki değeri değiştirdi.
+> Sayfa başına kayıt **325** (17 Ağu'da 175), tek sayfanın penceresi **14 saat** (17 Ağu'da ≈ 18).
+> `links` bloğu değişmedi (`next` = `?page=2`, `last` = `null`). Aşağıdaki sayılar 17 Ağustos dosyasına ait; alan yapısı ve tuzaklar için hâlâ geçerli.
+
 ## Zarf (üst seviye)
 
 Cevap **sözlük**, liste değil. 3 anahtar:
