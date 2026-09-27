@@ -42,5 +42,5 @@ def load_jobs():
 
 df = load_jobs()
 st.title("Euro Intern Radar")
-st.dataframe(df, use_container_width=True)
+st.dataframe(df, width="stretch")
 st.caption(f"{len(df)} active listings")
