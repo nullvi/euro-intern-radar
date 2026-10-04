@@ -1,0 +1,27 @@
+name: 
+
+on:
+  schedule:
+    - cron: '0 */8 * * *'
+  workflow_dispatch:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the requirements
+        run: pip install -r requirements.txt
+      - name: Fetch listings from the API
+        run: python src/ingest.py
+      - name: Load raw data
+        run: python src/load_raw.py
+      - name: Transform and refresh the jobs table
+        run: python src/run_sql.py sql/refresh_jobs.sql
+
