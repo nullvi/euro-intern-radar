@@ -28,7 +28,7 @@ select distinct on (
     tags,
     job_types,
     fetched_at,
-    last_seen_at
+    max(last_seen_at) over (partition by lower(trim(title)), lower(trim(company)), lower(coalesce(trim(location), '')))
 from staged_jobs
 where title ~* '(intern|praktik|werkstudent|working student|junior|trainee|graduate|entry.level|absolvent|berufseinstieg|einsteiger|thesis|abschlussarbeit)'
 and title !~* '(senior|principal|head of)'
