@@ -27,7 +27,7 @@ select distinct on (
     created_at,
     tags,
     job_types,
-    fetched_at,
+    min(fetched_at) over (partition by lower(trim(title)), lower(trim(company)), lower(coalesce(trim(location), ''))),
     max(last_seen_at) over (partition by lower(trim(title)), lower(trim(company)), lower(coalesce(trim(location), '')))
 from staged_jobs
 where title ~* '(intern|praktik|werkstudent|working student|junior|trainee|graduate|entry.level|absolvent|berufseinstieg|einsteiger|thesis|abschlussarbeit)'
@@ -36,9 +36,11 @@ order by
     lower(trim(title)),
     lower(trim(company)),
     lower(coalesce(trim(location), '')),
-    fetched_at
+    last_seen_at DESC
 on conflict (content_hash) do update
 set last_seen_at = excluded.last_seen_at,
+    source_id = excluded.source_id,
+    url = excluded.url,
     is_active = true;
 
 update jobs
