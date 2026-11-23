@@ -8,6 +8,10 @@ Since 30 August 2026 it has collected 23,454 raw records and 1,983 unique junior
 
 **Live dashboard:** https://euro-intern-radar.streamlit.app/
 
+![Dashboard showing the active junior listings from the latest fetch](docs/images/dashboard.png)
+
+*The dashboard on 23 November 2026. If the app has been idle for 12 hours, it opens on a wake-up screen first (see Known limitations).*
+
 ## Architecture
 
 ```
