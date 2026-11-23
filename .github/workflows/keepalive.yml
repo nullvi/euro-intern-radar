@@ -1,0 +1,31 @@
+name: keep dashboard awake
+
+on:
+  schedule:
+    # every 3 hours at minute 17; GitHub delays runs at the start of the hour the most
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+# no secrets and read-only: this job only opens a public web page
+permissions:
+  contents: read
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install Playwright and headless Chromium
+        run: |
+          pip install playwright==1.65.2
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Open the dashboard and wake it if it is asleep
+        run: python src/keepalive.py
