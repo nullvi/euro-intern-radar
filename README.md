@@ -30,7 +30,7 @@ Arbeitnow API  →  data/raw/*.json  →  Neon Postgres (raw_jobs)
 - **`jobs`** keeps junior roles only, merges reposts into one row and records when each listing was first and last seen. Reposts are matched on content (title + company + location), not on the link, because the source republishes the same listing under a new URL.
 - **Streamlit** shows only listings that appeared in the latest fetch.
 - **GitHub Actions** runs the three steps in order every six hours.
-- **Keep-alive** (`src/keepalive.py`) is a separate workflow that opens the dashboard in a headless browser every three hours, so Streamlit does not put it to sleep. It has no access to the database secret.
+- **Keep-alive** (`src/keepalive.py`) is a separate workflow that opens the dashboard in a headless browser every two hours, so Streamlit does not put it to sleep. It has no access to the database secret.
 
 ## Design decisions
 
@@ -44,11 +44,11 @@ Full decision log with context and trade-offs: [docs/decisions.md](docs/decision
 
 ## Schedule
 
-The pipeline runs at 00:00, 06:00, 12:00 and 18:00 UTC and can also be started by hand. One API call returns only the newest 300 listings, about the last 12 to 18 hours, and there is no way to page back. A daily run would miss listings every day.
+The pipeline runs at 00:23, 06:23, 12:23 and 18:23 UTC and can also be started by hand. One API call returns only the newest 300 listings, about the last 12 to 18 hours, and there is no way to page back. A daily run would miss listings every day.
 
 Each run prints how many fetched listings the previous run had already seen (`Updated`). As long as this number is above zero, two runs overlapped and nothing was missed between them.
 
-GitHub often starts scheduled runs hours late or skips them. In November, on an eight-hour schedule, the real gap between runs reached 13 hours and `Updated` dropped to 16 of 300, so the schedule was moved to six hours on 19 November 2026. Details: decision 017 in [docs/decisions.md](docs/decisions.md).
+GitHub often starts scheduled runs hours late or skips them. In November, on an eight-hour schedule, the real gap between runs reached 13 hours and `Updated` dropped to 16 of 300, so the schedule was moved to six hours on 19 November 2026. Even then, GitHub ran only 2.8 of the 4 daily runs. GitHub delays and drops the most scheduled runs at the start of the hour, so on 23 November the runs moved to minute 23. Details: decision 017 in [docs/decisions.md](docs/decisions.md).
 
 ## Known limitations
 

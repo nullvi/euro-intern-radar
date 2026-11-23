@@ -2,8 +2,9 @@ name: keep dashboard awake
 
 on:
   schedule:
-    # every 3 hours at minute 17; GitHub delays runs at the start of the hour the most
-    - cron: '17 */3 * * *'
+    # every 2 hours at minute 17; GitHub delays and drops runs at the start of the hour the most,
+    # and the app sleeps after 12 hours without visitors, so 5 runs in a row would have to be dropped
+    - cron: '17 */2 * * *'
   workflow_dispatch:
 
 # no secrets and read-only: this job only opens a public web page
