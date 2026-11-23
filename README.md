@@ -4,7 +4,7 @@ A data pipeline that collects job listings from the Arbeitnow API and keeps only
 
 I built it for my own internship search. The same listing is often reposted under a new link, and closed listings stay visible for weeks. This pipeline keeps every raw record, merges reposts into one listing and tracks which listings are still online.
 
-Since 30 August 2026 it has collected 23,454 raw records and 1,983 unique junior listings (as of 19 November 2026).
+Since 30 August 2026 it has collected 25,180 raw records and 2,049 unique junior listings (as of 23 November 2026).
 
 **Live dashboard:** https://euro-intern-radar.streamlit.app/
 

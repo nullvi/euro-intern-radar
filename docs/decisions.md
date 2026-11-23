@@ -201,3 +201,15 @@ Two source rows, `graduate-civil-engineer-296837` and `graduate-civil-engineer-1
 Verified after the change with the expected values written down first: 34 active rows, 0 active rows linking to a slug absent from the latest load, and the Auterion row carrying `...-266422` with `first_seen_at` still on 5 October.
 
 The failure was predictable from 015's own text, whose trade-off rejects an alternative because it "would leave a row stale if the source dropped the one slug that reached `jobs` while keeping its twin". The chosen design had the same flaw through a different column, and nobody checked. The lesson kept from this: when a trade-off names a failure mode for the rejected option, test the chosen option against it too.
+
+## 019 - "intern" is matched as a whole word
+
+*2026-11-23*
+
+**Context:** Decision 009 matched seniority keywords as substrings and named the cost: `intern` also matches `Internal Audit`. The `senior|principal|head of` exclusion only removed the case that was visible in a 175-record sample. With three months of data the leak was measurable. Of 2,142 rows in `jobs`, 93 matched no seniority keyword other than `intern` inside a longer word: `internal`, `international`, the French `interne`, the German `interner`. Examples: "Director of Internal Audit", "Internal Communications Manager", "Sr. Director - International Markets". 2 of the 34 active rows were among them, one of them at the top of the dashboard.
+
+**Decision:** Match `intern` as a whole word with Postgres word boundaries: `\mintern(s|ship|ships)?\M`. This keeps "Intern", "Interns", "Internship" and forms like "Intern-" or "intern -", and drops the longer words. The other keywords stay substrings on purpose, because `praktik` has to match both "Praktikant" and "Praktikum". `refresh_jobs.sql` only inserts and updates, so the rows that were already in `jobs` would have stayed there. `sql/005_remove_intern_false_positives.sql` deletes them once. It is safe to re-run.
+
+**Trade-off:** This is the first time rows are deleted from `jobs`, against the soft-delete rule (012). That rule protects data the source no longer serves. These rows never met the definition of the table, and every one of them is still in `raw_jobs`, so `jobs` can be rebuilt from there. The cleanup repeats the filter pattern, so the two files must change together. A title-only filter is still blunt: "International Junior Consultant" stays because of `junior`, which is correct, but a listing that says "internship" only in its description is still missed.
+
+Verified with the expected values written down first: `jobs` 2,142 → 2,049, active 34 → 32, `staged_jobs` groups under the new pattern 2,049. Running `refresh_jobs.sql` and then the cleanup a second time changed nothing. `raw_jobs` stayed at 25,180.
