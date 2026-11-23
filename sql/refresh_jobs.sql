@@ -30,7 +30,7 @@ select distinct on (
     min(fetched_at) over (partition by lower(trim(title)), lower(trim(company)), lower(coalesce(trim(location), ''))),
     max(last_seen_at) over (partition by lower(trim(title)), lower(trim(company)), lower(coalesce(trim(location), '')))
 from staged_jobs
-where title ~* '(intern|praktik|werkstudent|working student|junior|trainee|graduate|entry.level|absolvent|berufseinstieg|einsteiger|thesis|abschlussarbeit)'
+where title ~* '(\mintern(s|ship|ships)?\M|praktik|werkstudent|working student|junior|trainee|graduate|entry.level|absolvent|berufseinstieg|einsteiger|thesis|abschlussarbeit)'
 and title !~* '(senior|principal|head of)'
 order by
     lower(trim(title)),
