@@ -10,7 +10,7 @@ Since 30 August 2026 it has collected 25,180 raw records and 2,049 unique junior
 
 ![Dashboard showing the active junior listings from the latest fetch](docs/images/dashboard.png)
 
-*The dashboard on 23 November 2026. If the app has been idle for 12 hours, it opens on a wake-up screen first (see Known limitations).*
+*The dashboard on 23 November 2026.*
 
 ## Architecture
 
@@ -30,6 +30,7 @@ Arbeitnow API  →  data/raw/*.json  →  Neon Postgres (raw_jobs)
 - **`jobs`** keeps junior roles only, merges reposts into one row and records when each listing was first and last seen. Reposts are matched on content (title + company + location), not on the link, because the source republishes the same listing under a new URL.
 - **Streamlit** shows only listings that appeared in the latest fetch.
 - **GitHub Actions** runs the three steps in order every six hours.
+- **Keep-alive** (`src/keepalive.py`) is a separate workflow that opens the dashboard in a headless browser every three hours, so Streamlit does not put it to sleep. It has no access to the database secret.
 
 ## Design decisions
 
@@ -54,7 +55,7 @@ GitHub often starts scheduled runs hours late or skips them. In November, on an 
 - **Only the first page is fetched.** A listing posted and removed between two runs is never seen and cannot be recovered later. Full pagination is planned for v2.
 - **No monitoring.** If a run fetches a page with no overlap, listings were missed, but the run still shows green. The only signal is the `Updated` count in the log, and nothing checks it automatically.
 - **Shallow duplicate detection.** Only differences in letter case and spacing are caught. "United Media" and "Unitedmedia" count as two listings.
-- **Slow first load.** Streamlit Community Cloud puts the app to sleep after 12 hours without visitors, and waking it takes a click. Neon suspends the database after 5 minutes idle, so the first query takes a few seconds.
+- **Slow first load.** Streamlit Community Cloud puts the app to sleep after 12 hours without visitors. The keep-alive workflow prevents this, but GitHub can delay or skip scheduled runs, so the app may still occasionally open on a wake-up screen. Neon suspends the database after 5 minutes idle, so the first query takes a few seconds.
 - **One source.** Only Arbeitnow for now, so there is no cross-source duplicate detection yet.
 
 ## Running locally
