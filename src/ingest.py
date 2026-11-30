@@ -4,18 +4,38 @@ from datetime import date
 from pathlib import Path
 import time
 
+API_URL = "https://www.arbeitnow.com/api/job-board-api"
 max_pages = 60
+# API dakikada 50 istek sınırı bildiriyor (X-RateLimit-Limit). GitHub runner'ı
+# 15. sayfada 429 aldı; IP başkalarıyla paylaşılıyor olabilir. 429 gelince
+# bekleyip aynı sayfayı tekrar iste, ancak sınırsız değil.
+max_retries = 3
+
+
+def get_page(page):
+    for attempt in range(1, max_retries + 1):
+        r = requests.get(API_URL, params={"page": page}, timeout=30)
+        if r.status_code != 429:
+            r.raise_for_status()
+            return r.json()
+
+        try:
+            wait = int(r.headers.get("Retry-After", 60))
+        except ValueError:
+            wait = 60
+        print(f"Page {page}: 429 Too Many Requests, waiting {wait} s (attempt {attempt}/{max_retries})")
+        time.sleep(wait)
+
+    r = requests.get(API_URL, params={"page": page}, timeout=30)
+    r.raise_for_status()
+    return r.json()
+
+
 all_jobs = []
 cur_page = 1
 
 while True:
-    r = requests.get(
-        "https://www.arbeitnow.com/api/job-board-api",
-        params = {"page": cur_page},
-        timeout = 30
-    )
-    r.raise_for_status()
-    body = r.json()
+    body = get_page(cur_page)
     all_jobs.extend(body["data"])
 
     if not body["links"]["next"]:
