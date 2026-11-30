@@ -4,7 +4,7 @@ A data pipeline that collects job listings from the Arbeitnow API and keeps only
 
 I built it for my own internship search. The same listing is often reposted under a new link, and closed listings stay visible for weeks. This pipeline keeps every raw record, merges reposts into one listing and tracks which listings are still online.
 
-Since 30 August 2026 it has collected 25,180 raw records and 2,049 unique junior listings (as of 23 November 2026).
+Since 30 August 2026 it has collected 30,536 raw records and 2,468 unique junior listings (as of 30 November 2026).
 
 **Live dashboard:** https://euro-intern-radar.streamlit.app/
 
@@ -24,7 +24,7 @@ Arbeitnow API  →  data/raw/*.json  →  Neon Postgres (raw_jobs)
                               Streamlit Cloud  ←  GitHub Actions cron
 ```
 
-- **Ingest** (`src/ingest.py`) saves the API response to a JSON file before anything touches the database, so a failed load can be retried from the file without calling the API again.
+- **Ingest** (`src/ingest.py`) fetches every page the API serves and saves them to one JSON file before anything touches the database, so a failed load can be retried from the file without calling the API again.
 - **`raw_jobs`** stores each listing exactly as the API returned it, as `jsonb`, so a bug in a later step can be fixed by rewriting SQL instead of re-fetching data the API no longer serves.
 - **`staged_jobs`** is a view that turns the `jsonb` into flat columns. It copies nothing, so `raw_jobs` stays the single source of truth.
 - **`jobs`** keeps junior roles only, merges reposts into one row and records when each listing was first and last seen. Reposts are matched on content (title + company + location), not on the link, because the source republishes the same listing under a new URL.
@@ -44,16 +44,14 @@ Full decision log with context and trade-offs: [docs/decisions.md](docs/decision
 
 ## Schedule
 
-The pipeline runs at 00:23, 06:23, 12:23 and 18:23 UTC and can also be started by hand. One API call returns only the newest 300 listings, about the last 12 to 18 hours, and there is no way to page back. A daily run would miss listings every day.
+The pipeline runs at 00:23, 06:23, 12:23 and 18:23 UTC and can also be started by hand. Each run follows the API's `next` links until the last page: about 28 pages, 5,500 listings and roughly the last seven days. A late or skipped run therefore loses nothing, and the schedule only decides how fresh the dashboard is.
 
-Each run prints how many fetched listings the previous run had already seen (`Updated`). As long as this number is above zero, two runs overlapped and nothing was missed between them.
-
-GitHub often starts scheduled runs hours late or skips them. In November, on an eight-hour schedule, the real gap between runs reached 13 hours and `Updated` dropped to 16 of 300, so the schedule was moved to six hours on 19 November 2026. Even then, GitHub ran only 2.8 of the 4 daily runs. GitHub delays and drops the most scheduled runs at the start of the hour, so on 23 November the runs moved to minute 23. Details: decision 017 in [docs/decisions.md](docs/decisions.md).
+This was not always the case. Until 30 November 2026 the pipeline fetched only the first page, about 300 listings, and depended on GitHub starting runs on time. GitHub often starts scheduled runs hours late or skips them: in late November it ran about two of the four daily runs, with gaps of up to 15 hours. A check against the API found 1,671 older listings that the pipeline had never seen. Details: decisions 017 and 021 in [docs/decisions.md](docs/decisions.md).
 
 ## Known limitations
 
-- **Only the first page is fetched.** A listing posted and removed between two runs is never seen and cannot be recovered later. Full pagination is planned for v2.
-- **No monitoring.** If a run fetches a page with no overlap, listings were missed, but the run still shows green. The only signal is the `Updated` count in the log, and nothing checks it automatically.
+- **About seven days of history in the source.** The API serves roughly the last week. A listing that is posted and removed within the gap between two runs is never seen. With runs every six hours this is rare, but it is not impossible.
+- **No monitoring.** HTTP errors and the 60-page cap fail the run, but a quieter change in the API, such as serving fewer pages, still shows green. Run statistics are printed to the log, and nothing checks them automatically.
 - **Shallow duplicate detection.** Only differences in letter case and spacing are caught. "United Media" and "Unitedmedia" count as two listings.
 - **Slow first load.** Streamlit Community Cloud puts the app to sleep after 12 hours without visitors. The keep-alive workflow prevents this, but GitHub can delay or skip scheduled runs, so the app may still occasionally open on a wake-up screen. Neon suspends the database after 5 minutes idle, so the first query takes a few seconds.
 - **One source.** Only Arbeitnow for now, so there is no cross-source duplicate detection yet.
