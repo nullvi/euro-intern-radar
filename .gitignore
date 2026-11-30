@@ -11,3 +11,6 @@ data/
 .idea/
 .vscode/
 .streamlit/secrets.toml
+
+# Turkish working notes (plan, next step, decision copies); kept locally and in Obsidian
+docs/guide/
