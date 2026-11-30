@@ -72,7 +72,9 @@ st.title("Euro Intern Radar")
 st.write(
     "Internship, working-student and junior listings from the Arbeitnow job board. "
     "An automated pipeline fetches them every six hours, merges reposts into one listing "
-    "and hides listings that are no longer online."
+    "and hides listings that are no longer online. "
+    "Source code, architecture and design decisions: "
+    "[github.com/nullvi/euro-intern-radar](https://github.com/nullvi/euro-intern-radar)"
 )
 
 col1, col2, col3 = st.columns(3)
